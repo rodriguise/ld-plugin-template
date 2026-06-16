@@ -1,0 +1,6 @@
+/* Admin styles (enqueue from your own admin screens as needed). */
+
+.ldpt-admin-hint {
+	color: #50575e;
+	font-style: italic;
+}

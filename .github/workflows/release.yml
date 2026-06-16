@@ -1,0 +1,73 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Build blocks
+        run: npm run build
+
+      - name: Extract version from tag
+        id: version
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          VERSION="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Detect prerelease
+        id: prerelease
+        run: |
+          TAG="${{ steps.version.outputs.tag }}"
+          if [[ "$TAG" == *"-"* ]]; then
+            echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Stamp plugin version
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          sed -i "s/ \* Version:.*/ * Version:           $VERSION/" src/ld-plugin-template.php
+          sed -i "s/define( 'LDPT_VERSION', '.*' );/define( 'LDPT_VERSION', '$VERSION' );/" src/ld-plugin-template.php
+
+      - name: Package plugin
+        run: |
+          mkdir -p dist/ld-plugin-template
+          cp -r src/assets dist/ld-plugin-template/
+          cp -r src/blocks dist/ld-plugin-template/
+          cp -r src/build dist/ld-plugin-template/
+          cp -r src/includes dist/ld-plugin-template/
+          cp src/ld-plugin-template.php dist/ld-plugin-template/
+          cp src/uninstall.php dist/ld-plugin-template/
+          cp LICENSE dist/ld-plugin-template/
+          cp README.md dist/ld-plugin-template/
+          cd dist && zip -r ../ld-plugin-template-${{ steps.version.outputs.tag }}.zip ld-plugin-template/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ld-plugin-template-${{ steps.version.outputs.tag }}.zip
+          prerelease: ${{ steps.prerelease.outputs.is_prerelease }}
+          generate_release_notes: true

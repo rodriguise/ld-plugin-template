@@ -9,7 +9,7 @@
         "wp-content/plugins/ld-plugin-template": "./src"
     },
     "themes": [
-        "https://downloads.wordpress.org/theme/twentytwentyfour.zip"
+        "https://downloads.wordpress.org/theme/astra.zip"
     ],
     "config": {
         "WP_DEBUG": true,
